@@ -2,6 +2,13 @@
 
 A Next.js clone of [skinstric-wandag.vercel.app](https://skinstric-wandag.vercel.app/) — AI skin analysis flow with name/location capture, camera or gallery upload, and demographic results.
 
+
+## End of Day report
+
+Google Doc (viewable link): [Skinstric Clone — End of Day Report](https://docs.google.com/document/d/1d4emeWWgMHiinzK5Ow1qx28JHTZc8gAB3Jj0S0zR9qc/edit?usp=sharing)
+
+Also available as markdown in-repo: [`EOD_REPORT.md`](./EOD_REPORT.md).
+
 ## Run locally
 
 ```bash

@@ -45,3 +45,6 @@ next-env.d.ts
 .figma-assets/
 .audit/
 public/reference/
+
+# Local Google Docs export / rclone auth (do not commit)
+tmp-docs-export/

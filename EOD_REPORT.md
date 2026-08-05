@@ -117,6 +117,7 @@ It is **not** claimed as fully professional / pixel-perfect against Figma. Remai
 - Code pushed to **https://github.com/mrmatonski/skinstric** (`main`).
 - Collaborator invite for **MichelMitri1** (see invite status in handoff notes / `gh` response).
 - This file: `EOD_REPORT.md`.
+- Google Doc (Anyone with the link can view): https://docs.google.com/document/d/1d4emeWWgMHiinzK5Ow1qx28JHTZc8gAB3Jj0S0zR9qc/edit?usp=sharing
 
 ## How to run
 
@@ -132,3 +133,4 @@ npm run dev
 2. Real Figma exports (SVG/PNG) for any icons still approximated.
 3. Optional: wire Discover / ENTER CODE if product requires them.
 4. Deploy to Vercel for stakeholder review against wandag.
+
