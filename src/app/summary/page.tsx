@@ -4,16 +4,29 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { CircularProgressbar, buildStyles } from "react-circular-progressbar";
-import { BackButton, FooterNav } from "@/components/NavButtons";
+import { BackButton, ProceedButton } from "@/components/NavButtons";
 import {
   processDemographicData,
   type DemographicData,
+  type DemographicOption,
   type RawDemographicPayload,
 } from "@/lib/demographics";
 import { getLocalItem, setLocalItem, STORAGE_KEYS } from "@/lib/storage";
 
 type TabKey = "race" | "age" | "sex";
 type Corrections = Partial<Record<TabKey, string>>;
+
+const AGE_ORDER = [
+  "0-2",
+  "3-9",
+  "10-19",
+  "20-29",
+  "30-39",
+  "40-49",
+  "50-59",
+  "60-69",
+  "70+",
+];
 
 function subscribe(onStoreChange: () => void) {
   const handler = () => onStoreChange();
@@ -77,6 +90,13 @@ function applyCorrections(
   return next;
 }
 
+function sortedOptions(tab: TabKey, options: DemographicOption[]) {
+  if (tab !== "age") return options;
+  return [...options].sort(
+    (a, b) => AGE_ORDER.indexOf(a.name) - AGE_ORDER.indexOf(b.name),
+  );
+}
+
 export default function SummaryPage() {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const parsed = useMemo(() => {
@@ -98,173 +118,194 @@ export default function SummaryPage() {
   const corrections = localCorrections ?? parsed.corrections;
   const data = parsed.base ? applyCorrections(parsed.base, corrections) : null;
   const current = data?.[active];
+  const options = current ? sortedOptions(active, current.options) : [];
 
-  function selectOption(tab: TabKey, name: string) {
+  function selectOption(tab: TabKey, option: DemographicOption) {
     setLocalCorrections((prev) => {
-      const next = { ...(prev ?? parsed.corrections), [tab]: name };
+      const next = { ...(prev ?? parsed.corrections), [tab]: option.name };
       setLocalItem(STORAGE_KEYS.demographicCorrections, JSON.stringify(next));
       window.dispatchEvent(new Event("skinstric-demographics"));
       return next;
     });
   }
 
-  function resetCorrections() {
-    setLocalCorrections({});
-    setLocalItem(STORAGE_KEYS.demographicCorrections, JSON.stringify({}));
-    window.dispatchEvent(new Event("skinstric-demographics"));
-  }
-
-  function confirmCorrections() {
-    setLocalItem(STORAGE_KEYS.demographicCorrections, JSON.stringify(corrections));
-    window.dispatchEvent(new Event("skinstric-demographics"));
-  }
-
   return (
-    <div className="relative min-h-[90vh] bg-white">
-      <div className="absolute top-16 left-9 z-10 text-left">
-        <p className="text-xs font-semibold tracking-wide">A.I. ANALYSIS</p>
-        <h2 className="mt-2 text-[40px] leading-none font-normal tracking-tighter uppercase sm:text-[56px] md:text-[72px]">
-          DEMOGRAPHICS
-        </h2>
-        <p className="mt-3 text-xs tracking-wide text-gray-500 uppercase">
-          PREDICTED RACE &amp; AGE
-        </p>
-      </div>
-
-      {!data && (
-        <div className="flex min-h-[70vh] flex-col items-center justify-center gap-3 px-6 text-center">
-          <p className="text-lg font-semibold">No analysis data found</p>
-          <p className="text-sm text-gray-500">
-            Upload an image or take a photo to generate demographics.
-          </p>
-          <Link
-            href="/result"
-            className="mt-4 bg-[#1A1B1C] px-6 py-2 text-sm text-white hover:bg-black"
-          >
-            Go to Upload
-          </Link>
-        </div>
-      )}
-
-      {data && current && (
-        <div className="mx-auto flex min-h-[75vh] max-w-6xl flex-col gap-4 px-6 pt-48 pb-28 md:flex-row md:items-stretch md:justify-between md:gap-3 md:pt-44 md:px-9">
-          <div className="flex w-full flex-col gap-1.5 md:w-[220px]">
-            {(["race", "age", "sex"] as TabKey[]).map((key) => {
-              const selected = active === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setActive(key)}
-                  className={`px-4 py-4 text-left transition-colors ${
-                    selected
-                      ? "bg-[#1A1B1C] text-white"
-                      : "bg-[#F3F3F4] text-[#1A1B1C] hover:bg-gray-200"
-                  }`}
-                >
-                  <p className="text-base font-semibold capitalize">
-                    {data[key].prediction}
-                    {key === "age" ? " y.o." : ""}
-                  </p>
-                  <h4 className="mt-1 text-sm font-semibold tracking-wide uppercase opacity-80">
-                    {key}
-                  </h4>
-                </button>
-              );
-            })}
+    <div className="flex h-screen flex-col md:mt-5 md:h-[90vh]">
+      <main className="w-full flex-1 overflow-auto bg-white md:overflow-hidden">
+        <div className="mx-5 flex max-w-full flex-col px-4 md:h-full md:px-auto">
+          <div className="mb-4 ml-4 text-start md:mb-10 md:ml-0">
+            <h2 className="mb-1 text-base leading-[24px] font-semibold md:text-base">
+              A.I. ANALYSIS
+            </h2>
+            <h3 className="text-4xl leading-[64px] font-normal tracking-tighter md:text-[72px]">
+              DEMOGRAPHICS
+            </h3>
+            <h4 className="mt-2 text-sm leading-[24px]">
+              PREDICTED RACE &amp; AGE
+            </h4>
           </div>
 
-          <div className="relative flex flex-1 flex-col items-center justify-center bg-[#F3F3F4] px-4 py-10">
-            <p className="mb-6 w-full text-left text-[40px] leading-none font-normal tracking-tight md:absolute md:top-6 md:left-6 md:mb-0">
-              {active === "age"
-                ? `${current.prediction} y.o.`
-                : current.prediction}
-            </p>
-            <div className="relative mt-8 aspect-square w-full max-w-[280px] md:mt-16">
-              <CircularProgressbar
-                value={current.confidence}
-                strokeWidth={1.7}
-                styles={buildStyles({
-                  pathColor: "#1A1B1C",
-                  trailColor: "#D1D5DB",
-                  textColor: "#1A1B1C",
+          {!data && (
+            <div className="flex flex-col items-center justify-center px-4 py-20 text-center">
+              <p className="mb-4 text-xl">
+                No analysis data found. Please upload an image first.
+              </p>
+              <Link
+                href="/result"
+                className="rounded bg-black px-6 py-2 text-white hover:bg-gray-800"
+              >
+                Go to Upload Page or take a Picture with your device
+              </Link>
+            </div>
+          )}
+
+          {data && current && (
+            <div className="mb-40 mt-10 grid gap-4 pb-0 md:mb-0 md:grid-cols-[1.5fr_8.5fr_3.15fr] md:gap-4 md:pb-0">
+              <div className="bg-white-100 h-[62%] space-y-3 md:flex md:flex-col">
+                {(["race", "age", "sex"] as TabKey[]).map((key) => {
+                  const selected = active === key;
+                  return (
+                    <div
+                      key={key}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setActive(key)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") setActive(key);
+                      }}
+                      className={`cursor-pointer border-t p-3 ${
+                        selected
+                          ? "bg-[#1A1B1C] text-white hover:bg-black"
+                          : "bg-[#F3F3F4]"
+                      } flex flex-1 flex-col justify-between hover:bg-[#E1E1E2]`}
+                    >
+                      <p className="text-base font-semibold">
+                        {data[key].prediction}
+                      </p>
+                      <h4 className="mb-1 text-base font-semibold">
+                        {key.toUpperCase()}
+                      </h4>
+                    </div>
+                  );
                 })}
-              />
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <p className="text-4xl font-normal">{current.confidence}%</p>
+              </div>
+
+              <div className="relative flex flex-col items-center justify-center bg-gray-100 p-4 md:h-[57vh] md:border-t">
+                {active === "race" && (
+                  <p className="top-2 left-5 mb-2 hidden text-[40px] md:absolute md:block">
+                    {data.race.prediction}
+                  </p>
+                )}
+                {active === "age" && (
+                  <p className="top-4 left-7 mb-2 hidden text-[40px] md:absolute md:block">
+                    {data.age.prediction} y.o.
+                  </p>
+                )}
+                {active === "sex" && (
+                  <p className="top-4 left-7 mb-2 hidden text-[40px] md:absolute md:block">
+                    {data.sex.prediction}
+                  </p>
+                )}
+
+                <div className="relative mb-4 aspect-square w-full max-w-[384px] md:absolute md:right-5 md:bottom-2">
+                  <div
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      maxHeight: "384px",
+                      position: "relative",
+                      transform: "scale(1)",
+                      transformOrigin: "center",
+                    }}
+                  >
+                    <CircularProgressbar
+                      value={current.confidence}
+                      strokeWidth={1.7}
+                      className="text-[#1A1B1C]"
+                      styles={buildStyles({
+                        pathColor: "#1A1B1C",
+                        textColor: "#1A1B1C",
+                        pathTransitionDuration: 0.8,
+                        strokeLinecap: "butt",
+                        textSize: "14px",
+                      })}
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <p className="text-3xl font-normal md:text-[40px]">
+                        {current.confidence}
+                        <span className="absolute text-xl md:text-3xl">%</span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="mb-1 text-xs leading-[24px] font-normal text-[#A0A4AB] md:absolute md:bottom-[-15%] md:left-[22%] md:text-sm lg:left-[30%] lg:text-base xl:left-[40%] 2xl:left-[45%]">
+                  If A.I. estimate is wrong, select the correct one.
+                </p>
+              </div>
+
+              <div className="bg-gray-100 pt-4 pb-4 md:border-t">
+                <div className="space-y-0">
+                  <div className="flex justify-between px-4">
+                    <h4 className="mb-2 text-base leading-[24px] font-medium tracking-tight">
+                      {active.toUpperCase()}
+                    </h4>
+                    <h4 className="mb-2 text-base leading-[24px] font-medium tracking-tight">
+                      A.I. CONFIDENCE
+                    </h4>
+                  </div>
+                  {options.map((option) => {
+                    const isActive = option.name === current.prediction;
+                    return (
+                      <div
+                        key={option.name}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => selectOption(active, option)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            selectOption(active, option);
+                          }
+                        }}
+                        className={`flex h-[48px] cursor-pointer items-center justify-between px-4 hover:bg-[#E1E1E2] ${
+                          isActive ? "bg-[#1A1B1C] text-white hover:bg-black" : ""
+                        }`}
+                      >
+                        <div className="flex items-center gap-1">
+                          <Image
+                            src={
+                              isActive
+                                ? "/images/radio-active.png"
+                                : "/images/radio.png"
+                            }
+                            alt="radio button"
+                            width={12}
+                            height={12}
+                            className="mr-2 h-[12px] w-[12px]"
+                          />
+                          <span className="text-base leading-6 font-normal tracking-tight">
+                            {option.name}
+                          </span>
+                        </div>
+                        <span className="text-base leading-6 font-normal tracking-tight">
+                          {option.confidence}%
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
-            <p className="mt-8 text-center text-sm text-gray-500 md:hidden">
-              If A.I. estimate is wrong, select the correct one.
-            </p>
-          </div>
+          )}
 
-          <div className="w-full bg-[#F3F3F4] md:w-[300px]">
-            <div className="flex items-center justify-between px-4 py-3 text-xs font-semibold tracking-wide text-gray-500 uppercase">
-              <span>{active}</span>
-              <span>A.I. CONFIDENCE</span>
-            </div>
-            <div>
-              {current.options.map((option) => {
-                const isActive = option.name === current.prediction;
-                return (
-                  <button
-                    key={option.name}
-                    type="button"
-                    onClick={() => selectOption(active, option.name)}
-                    className={`flex h-[48px] w-full items-center justify-between px-4 text-left transition-colors ${
-                      isActive
-                        ? "bg-[#1A1B1C] text-white"
-                        : "bg-transparent text-[#1A1B1C] hover:bg-gray-200"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <Image
-                        src={
-                          isActive
-                            ? "/images/radio-active.png"
-                            : "/images/radio.png"
-                        }
-                        alt=""
-                        width={12}
-                        height={12}
-                        className={isActive ? "brightness-0 invert" : ""}
-                      />
-                      <span className="text-sm font-semibold">{option.name}</span>
-                    </span>
-                    <span className="text-base leading-6 font-normal tracking-tight">
-                      {option.confidence}%
-                    </span>
-                  </button>
-                );
-              })}
+          <div className="sticky bottom-40 mb-8 bg-white pt-4 pb-6 md:static md:bottom-0 md:mb-16 md:pt-[37px]">
+            <div className="mx-auto flex max-w-full justify-between px-4 md:px-0">
+              <BackButton href="/select" />
+              <ProceedButton href="/" label="HOME" mobileLabel="HOME" />
             </div>
           </div>
         </div>
-      )}
-
-      <FooterNav>
-        <BackButton href="/select" />
-        <p className="pointer-events-none text-center text-sm text-gray-500">
-          If A.I. estimate is wrong, select the correct one.
-        </p>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={resetCorrections}
-            className="border border-[#1A1B1C] bg-white px-6 py-2 text-sm font-semibold tracking-wide text-[#1A1B1C] uppercase hover:bg-gray-100"
-          >
-            RESET
-          </button>
-          <button
-            type="button"
-            onClick={confirmCorrections}
-            className="border border-[#1A1B1C] bg-[#1A1B1C] px-6 py-2 text-sm font-semibold tracking-wide text-white uppercase hover:bg-black"
-          >
-            CONFIRM
-          </button>
-        </div>
-      </FooterNav>
+      </main>
     </div>
   );
 }
